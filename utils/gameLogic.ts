@@ -1,102 +1,97 @@
-import { Word } from '@/types';
+import { CodeQuestion } from '@/types';
 import { getWeights, saveWeights } from './storage';
 
+// Vaikeustason järjestys progressiiviseen oppimiseen
+const DIFFICULTY_ORDER: Record<string, number> = {
+  'easy': 1,
+  'medium': 2,
+  'hard': 3,
+};
+
 /**
- * Valitsee sanat painojen mukaan adaptiiviseen oppimiseen
- * Suuremman painon sanat valitaan todennäköisemmin
+ * Valitsee kysymykset painojen mukaan adaptiiviseen oppimiseen
+ * Suuremman painon kysymykset valitaan todennäköisemmin
+ * progressive = true: järjestää helpot ensin, vaikeat lopuksi
  */
-export function selectWeightedWords(
-  allWords: Word[],
-  count: number = 15
-): Word[] {
+export function selectWeightedQuestions(
+  allQuestions: CodeQuestion[],
+  count: number = 10,
+  progressive: boolean = true
+): CodeQuestion[] {
   // Lataa tallennetut painot
   const savedWeights = getWeights();
   
-  // Päivitä sanojen painot tallennetuilla arvoilla
-  const wordsWithWeights = allWords.map(word => ({
-    ...word,
-    weight: savedWeights[word.en] ?? word.weight,
+  // Päivitä kysymysten painot tallennetuilla arvoilla
+  const questionsWithWeights = allQuestions.map(question => ({
+    ...question,
+    weight: savedWeights[question.id] ?? question.weight,
   }));
   
-  // Laske yhteispaino
-  const totalWeight = wordsWithWeights.reduce((sum, word) => sum + word.weight, 0);
+  // Valitse kysymykset painotetusti
+  const selectedQuestions: CodeQuestion[] = [];
+  const availableQuestions = [...questionsWithWeights];
   
-  // Valitse sanat painotetusti
-  const selectedWords: Word[] = [];
-  const availableWords = [...wordsWithWeights];
-  
-  for (let i = 0; i < Math.min(count, availableWords.length); i++) {
-    if (availableWords.length === 0) break;
+  for (let i = 0; i < Math.min(count, availableQuestions.length); i++) {
+    if (availableQuestions.length === 0) break;
     
-    const currentTotalWeight = availableWords.reduce(
-      (sum, word) => sum + word.weight,
+    const currentTotalWeight = availableQuestions.reduce(
+      (sum, question) => sum + question.weight,
       0
     );
     
     let random = Math.random() * currentTotalWeight;
     let selectedIndex = 0;
     
-    for (let j = 0; j < availableWords.length; j++) {
-      random -= availableWords[j].weight;
+    for (let j = 0; j < availableQuestions.length; j++) {
+      random -= availableQuestions[j].weight;
       if (random <= 0) {
         selectedIndex = j;
         break;
       }
     }
     
-    selectedWords.push(availableWords[selectedIndex]);
-    availableWords.splice(selectedIndex, 1);
+    selectedQuestions.push(availableQuestions[selectedIndex]);
+    availableQuestions.splice(selectedIndex, 1);
   }
   
-  // Sekoita valitut sanat
-  return shuffleArray(selectedWords);
+  // Progressiivinen oppiminen: helpot ensin, vaikeat lopuksi
+  if (progressive) {
+    return selectedQuestions.sort((a, b) => 
+      DIFFICULTY_ORDER[a.difficulty] - DIFFICULTY_ORDER[b.difficulty]
+    );
+  }
+  
+  // Ei progressiivinen: sekoita satunnaisesti
+  return shuffleArray(selectedQuestions);
 }
 
 /**
- * Generoi 4 vastausvaihtoehtoa: 1 oikea + 3 väärää (artikkelilla)
+ * Generoi 4 vastausvaihtoehtoa: 1 oikea + 3 väärää
  */
 export function generateChoices(
-  correctWord: Word,
-  allWords: Word[]
+  question: CodeQuestion
 ): string[] {
-  // Lisää artikkeli oikeaan sanaan
-  const correctWithArticle = correctWord.article 
-    ? `${correctWord.article} ${correctWord.en}`
-    : correctWord.en;
-  
-  const choices: string[] = [correctWithArticle];
-  const availableWords = allWords.filter(w => w.en !== correctWord.en);
-  
-  // Valitse 3 satunnaista väärää vastausta ja lisää artikkelit
-  const shuffled = shuffleArray([...availableWords]);
-  for (let i = 0; i < 3 && i < shuffled.length; i++) {
-    const word = shuffled[i];
-    const wordWithArticle = word.article 
-      ? `${word.article} ${word.en}`
-      : word.en;
-    choices.push(wordWithArticle);
-  }
+  const choices: string[] = [question.correctAnswer, ...question.wrongAnswers];
   
   // Sekoita vaihtoehdot
   return shuffleArray(choices);
 }
 
 /**
- * Päivittää sanan painon vastauksen perusteella
+ * Päivittää kysymyksen painon vastauksen perusteella
  */
 export function updateWeight(
-  word: Word,
-  isCorrect: boolean,
-  allWords: Word[]
+  question: CodeQuestion,
+  isCorrect: boolean
 ): void {
   const savedWeights = getWeights();
   
   if (isCorrect) {
     // Oikea vastaus: vähennä painoa (min 1)
-    savedWeights[word.en] = Math.max(1, (savedWeights[word.en] ?? word.weight) - 0.5);
+    savedWeights[question.id] = Math.max(1, (savedWeights[question.id] ?? question.weight) - 0.5);
   } else {
     // Väärä vastaus: lisää painoa
-    savedWeights[word.en] = (savedWeights[word.en] ?? word.weight) + 1;
+    savedWeights[question.id] = (savedWeights[question.id] ?? question.weight) + 1;
   }
   
   saveWeights(savedWeights);
@@ -141,4 +136,3 @@ export function getFeedbackEmoji(percentage: number): string {
   if (percentage >= 50) return '💪';
   return '🌱';
 }
-

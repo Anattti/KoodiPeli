@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { getCategories, getWordsByCategory } from '@/data/words';
+import { getCategories, getQuestionsByCategory } from '@/data/questions';
 
 interface CategorySelectorProps {
   selectedCategory: string;
@@ -21,7 +21,7 @@ export default function CategorySelector({
   selectedCategory,
   onSelectCategory,
 }: CategorySelectorProps) {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -38,14 +38,14 @@ export default function CategorySelector({
       color: 'from-indigo-400 to-blue-500', // Default color
     }));
 
-    // Assign distinct colors for visual variety
+    // Assign distinct colors for visual variety - code themed
     const colors = [
-      'from-orange-400 to-red-500',
-      'from-green-400 to-emerald-500',
-      'from-blue-400 to-cyan-500',
-      'from-purple-400 to-pink-500',
-      'from-yellow-400 to-amber-500',
-      'from-pink-400 to-rose-500',
+      'from-cyan-500 to-blue-600',
+      'from-violet-500 to-purple-600',
+      'from-emerald-500 to-teal-600',
+      'from-amber-500 to-orange-600',
+      'from-rose-500 to-pink-600',
+      'from-indigo-500 to-blue-600',
     ];
 
     translatedCategories.forEach((cat, index) => {
@@ -57,7 +57,7 @@ export default function CategorySelector({
         id: 'all',
         name: language === 'fi' ? 'Kaikki' : 'All',
         emoji: '🌟',
-        count: getWordsByCategory('all').length,
+        count: getQuestionsByCategory('all').length,
         color: 'from-slate-700 to-slate-900',
       },
       ...translatedCategories,
@@ -98,7 +98,6 @@ export default function CategorySelector({
       const direction = event.key === 'ArrowRight' ? 1 : -1;
       const nextIndex = (index + direction + items.length) % items.length;
       handleSelect(items[nextIndex].id);
-      // Scrolling is handled by the useEffect above when selectedCategory changes
     },
     [handleSelect, items],
   );
@@ -112,7 +111,6 @@ export default function CategorySelector({
     }
 
     const { scrollLeft, scrollWidth, clientWidth } = node;
-    // Add a small buffer (1px) to handle sub-pixel scrolling issues
     setCanScrollLeft(scrollLeft > 1);
     setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 1);
   }, []);
@@ -154,7 +152,7 @@ export default function CategorySelector({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 10 }}
             onClick={() => scroll('left')}
-            className="absolute left-0 top-1/2 -translate-y-1/2 z-20 -ml-4 md:-ml-12 w-10 h-10 md:w-12 md:h-12 bg-white rounded-full shadow-lg flex items-center justify-center text-gray-600 hover:text-blue-600 hover:scale-110 transition-all hidden md:flex"
+            className="absolute left-0 top-1/2 -translate-y-1/2 z-20 -ml-4 md:-ml-12 w-10 h-10 md:w-12 md:h-12 bg-white rounded-full shadow-lg flex items-center justify-center text-slate-600 hover:text-violet-600 hover:scale-110 transition-all hidden md:flex"
           >
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-6 h-6">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
@@ -170,7 +168,7 @@ export default function CategorySelector({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -10 }}
             onClick={() => scroll('right')}
-            className="absolute right-0 top-1/2 -translate-y-1/2 z-20 -mr-4 md:-mr-12 w-10 h-10 md:w-12 md:h-12 bg-white rounded-full shadow-lg flex items-center justify-center text-gray-600 hover:text-blue-600 hover:scale-110 transition-all hidden md:flex"
+            className="absolute right-0 top-1/2 -translate-y-1/2 z-20 -mr-4 md:-mr-12 w-10 h-10 md:w-12 md:h-12 bg-white rounded-full shadow-lg flex items-center justify-center text-slate-600 hover:text-violet-600 hover:scale-110 transition-all hidden md:flex"
           >
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-6 h-6">
               <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
@@ -188,7 +186,7 @@ export default function CategorySelector({
         ref={scrollRef}
         className="flex gap-4 overflow-x-auto pb-6 pt-2 px-4 snap-x snap-mandatory no-scrollbar scroll-smooth"
         role="listbox"
-        aria-label={language === 'fi' ? 'Kategoria' : 'Category'}
+        aria-label={language === 'fi' ? 'Aihe' : 'Topic'}
       >
         {items.map((item, index) => {
           const isSelected = selectedCategory === item.id;
@@ -217,7 +215,7 @@ export default function CategorySelector({
                 rounded-3xl overflow-hidden
                 flex flex-col items-center justify-center
                 transition-all duration-300
-                focus:outline-none focus:ring-4 focus:ring-blue-400
+                focus:outline-none focus:ring-4 focus:ring-violet-400
                 ${isSelected ? 'shadow-xl ring-4 ring-white/50' : 'shadow-md hover:shadow-lg'}
               `}
             >
@@ -232,8 +230,11 @@ export default function CategorySelector({
                 <span className="text-white font-bold text-lg md:text-xl leading-tight mb-1 drop-shadow-sm">
                   {item.name}
                 </span>
-                <span className="text-white/80 text-xs md:text-sm font-medium bg-black/20 px-3 py-1 rounded-full backdrop-blur-sm">
-                  {item.count} {language === 'fi' ? 'sanaa' : 'words'}
+                <span 
+                  className="text-white/80 text-xs md:text-sm font-medium bg-black/20 px-3 py-1 rounded-full backdrop-blur-sm"
+                  suppressHydrationWarning
+                >
+                  {item.count} {language === 'fi' ? t.common.questions : t.common.questions}
                 </span>
               </div>
 

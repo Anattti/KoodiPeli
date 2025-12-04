@@ -18,19 +18,17 @@ function ResultsPageContent() {
   const [progress, setProgress] = useState<{
     correctAnswers: number;
     incorrectAnswers: number;
-    incorrectWords: string[];
+    incorrectQuestions: string[];
   } | null>(null);
   
-  const gameMode = searchParams.get('mode') || 'play'; // 'play' tai 'challenge'
+  const gameMode = searchParams.get('mode') || 'play';
   
   useEffect(() => {
     const savedProgress = getProgress();
     if (savedProgress) {
       setProgress(savedProgress);
-      // Tallenna paras tulos
       saveBestScore(savedProgress.correctAnswers);
     } else {
-      // Jos ei ole tuloksia, palaa valikkoon
       router.push('/');
     }
   }, [router]);
@@ -41,7 +39,7 @@ function ResultsPageContent() {
         <div className="min-h-screen flex items-center justify-center">
           <div className="text-center">
             <div className="text-6xl mb-4">⏳</div>
-            <p className="text-xl text-gray-600">Ladataan tuloksia...</p>
+            <p className="text-xl text-slate-600">Ladataan tuloksia...</p>
           </div>
         </div>
       </PageTransition>
@@ -63,7 +61,6 @@ function ResultsPageContent() {
     router.push('/');
   };
   
-  // Confetti-efekti yli 90% tulokselle (yksinkertainen versio)
   const showConfetti = percentage >= 90;
   
   return (
@@ -79,12 +76,12 @@ function ResultsPageContent() {
                 key={i}
                 className="absolute text-3xl"
                 initial={{
-                  x: Math.random() * window.innerWidth,
+                  x: Math.random() * (typeof window !== 'undefined' ? window.innerWidth : 1000),
                   y: -50,
                   rotate: 0,
                 }}
                 animate={{
-                  y: window.innerHeight + 50,
+                  y: (typeof window !== 'undefined' ? window.innerHeight : 800) + 50,
                   rotate: 360,
                 }}
                 transition={{
@@ -93,7 +90,7 @@ function ResultsPageContent() {
                   ease: 'linear',
                 }}
               >
-                {['🎉', '🌟', '✨', '🎊', '🏆'][Math.floor(Math.random() * 5)]}
+                {['🎉', '🌟', '✨', '🎊', '🚀'][Math.floor(Math.random() * 5)]}
               </motion.div>
             ))}
           </div>
@@ -106,7 +103,7 @@ function ResultsPageContent() {
             transition={{ duration: 0.5 }}
           >
           {/* Otsikko */}
-          <h1 className="text-3xl md:text-5xl font-bold text-gray-800 mb-8">
+          <h1 className="text-3xl md:text-5xl font-bold text-slate-800 mb-8">
             {t.results.title}
           </h1>
           
@@ -125,7 +122,7 @@ function ResultsPageContent() {
             <div className="text-8xl md:text-9xl mb-4">
               {emoji}
             </div>
-            <h2 className="text-2xl md:text-4xl font-bold text-gray-700 mb-2">
+            <h2 className="text-2xl md:text-4xl font-bold text-slate-700 mb-2">
               {t.results.feedback[feedbackLevel]}
             </h2>
           </motion.div>
@@ -135,15 +132,15 @@ function ResultsPageContent() {
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.4 }}
-            className="bg-white/80 backdrop-blur-sm rounded-3xl shadow-soft-lg p-8 mb-8"
+            className="bg-white/90 backdrop-blur-sm rounded-3xl shadow-xl p-8 mb-8 border border-slate-100"
           >
-            <p className="text-lg text-gray-600 mb-2">{t.results.scoreLabel}</p>
+            <p className="text-lg text-slate-600 mb-2">{t.results.scoreLabel}</p>
             <div className="flex items-center justify-center gap-4 mb-4">
-              <span className="text-5xl md:text-6xl font-bold text-gray-800">
+              <span className="text-5xl md:text-6xl font-bold text-slate-800">
                 {progress.correctAnswers}
               </span>
-              <span className="text-3xl text-gray-400">/</span>
-              <span className="text-3xl text-gray-600">{total}</span>
+              <span className="text-3xl text-slate-400">/</span>
+              <span className="text-3xl text-slate-600">{total}</span>
             </div>
             
             {/* Prosentti */}
@@ -151,11 +148,11 @@ function ResultsPageContent() {
               <span
                 className={`${
                   percentage >= 90
-                    ? 'text-green-600'
+                    ? 'text-emerald-600'
                     : percentage >= 70
                     ? 'text-blue-600'
                     : percentage >= 50
-                    ? 'text-yellow-600'
+                    ? 'text-amber-600'
                     : 'text-orange-600'
                 }`}
               >
@@ -167,7 +164,7 @@ function ResultsPageContent() {
             <div className="flex items-center justify-center gap-8 text-lg">
               <div className="flex items-center gap-2">
                 <span className="text-2xl">✅</span>
-                <span className="font-semibold text-green-600">
+                <span className="font-semibold text-emerald-600">
                   {progress.correctAnswers}
                 </span>
               </div>
@@ -195,18 +192,17 @@ function ResultsPageContent() {
               🎮 {t.results.playAgain}
             </Button>
             
-            {progress.incorrectWords.length > 0 && (
+            {progress.incorrectQuestions && progress.incorrectQuestions.length > 0 && (
               <Button
                 onClick={() => {
-                  // Aloita uusi peli väärinmenneillä sanoilla samassa moodissa
-                  const wrongWordsParam = progress.incorrectWords.join(',');
+                  const wrongQuestionsParam = progress.incorrectQuestions.join(',');
                   clearProgress();
-                  router.push(`/${gameMode}?retry=${encodeURIComponent(wrongWordsParam)}`);
+                  router.push(`/${gameMode}?retry=${encodeURIComponent(wrongQuestionsParam)}`);
                 }}
                 variant="primary"
                 size="medium"
               >
-                📚 {t.results.practiceWrong} ({progress.incorrectWords.length})
+                📚 {t.results.practiceWrong} ({progress.incorrectQuestions.length})
               </Button>
             )}
             
@@ -231,7 +227,7 @@ export default function ResultsPage() {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="text-6xl mb-4">⏳</div>
-          <p className="text-xl text-gray-600">Ladataan...</p>
+          <p className="text-xl text-slate-600">Ladataan...</p>
         </div>
       </div>
     }>

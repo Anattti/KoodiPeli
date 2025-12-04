@@ -30,12 +30,12 @@ export function saveLanguage(language: Language): void {
   }
 }
 
-// Sanojen painot adaptiiviseen oppimiseen
+// Kysymysten painot adaptiiviseen oppimiseen
 export function getWeights(): Record<string, number> {
   if (typeof window === 'undefined') return {};
   
   try {
-    const saved = localStorage.getItem('wordWeights');
+    const saved = localStorage.getItem('questionWeights');
     if (saved) {
       const parsed = JSON.parse(saved);
       if (typeof parsed === 'object' && parsed !== null) {
@@ -52,7 +52,7 @@ export function saveWeights(weights: Record<string, number>): void {
   if (typeof window === 'undefined') return;
   
   try {
-    localStorage.setItem('wordWeights', JSON.stringify(weights));
+    localStorage.setItem('questionWeights', JSON.stringify(weights));
   } catch (error) {
     console.error('Error saving weights to localStorage:', error);
   }
@@ -70,7 +70,7 @@ export function getProgress(): GameProgress | null {
         typeof parsed === 'object' &&
         typeof parsed.correctAnswers === 'number' &&
         typeof parsed.incorrectAnswers === 'number' &&
-        Array.isArray(parsed.incorrectWords)
+        Array.isArray(parsed.incorrectQuestions)
       ) {
         return parsed;
       }
@@ -170,4 +170,3 @@ export function saveStreakStats(stats: StreakStats): void {
     console.error('Error saving streak stats to localStorage:', error);
   }
 }
-

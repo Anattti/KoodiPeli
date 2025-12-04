@@ -11,7 +11,7 @@ const withPWA = nextPWA({
 });
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  turbopack: {},
 };
 
 export default withPWA(nextConfig);

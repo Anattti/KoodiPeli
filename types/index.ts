@@ -1,22 +1,39 @@
 export type Language = 'fi' | 'en';
 
-export interface Word {
-  emoji: string; // Tyhjä string jos ei sopivaa emojia
-  en: string;
-  fi: string;
+export type QuestionType = 
+  | 'identify'      // "Mikä tämä on?"
+  | 'output'        // "Mitä tulostuu?"
+  | 'debug'         // "Mikä on väärin?"
+  | 'why'           // "Miksi X tekee Y?"
+  | 'when'          // "Milloin kannattaa käyttää?"
+  | 'complete';     // "Täydennä koodi"
+
+export interface CodeQuestion {
+  id: string;
+  code: string; // Koodinpätkä
+  questionFi: string; // Kysymys suomeksi
+  questionEn: string; // Kysymys englanniksi
+  correctAnswer: string; // Oikea vastaus
+  wrongAnswers: string[]; // Väärät vastaukset (3 kpl)
+  explanationFi: string; // Selitys suomeksi
+  explanationEn: string; // Selitys englanniksi
+  hintFi?: string; // Vihje suomeksi (valinnainen)
+  hintEn?: string; // Vihje englanniksi (valinnainen)
   weight: number;
-  article?: 'a' | 'an'; // Englannin kieliopin mukainen etuliite
-  category: string; // Kategoria: animals, food, verbs, adjectives, etc.
+  category: string;
+  difficulty: 'easy' | 'medium' | 'hard';
+  questionType?: QuestionType; // Kysymystyyppi oppimisen parantamiseksi
+  prerequisite?: string[]; // Edeltävät kysymys-ID:t (oppimisjärjestys)
 }
 
 export interface GameProgress {
   correctAnswers: number;
   incorrectAnswers: number;
-  incorrectWords: string[]; // Englannin sanat
+  incorrectQuestions: string[]; // Kysymys-ID:t
 }
 
 export interface StreakRound {
-  word: Word;
+  question: CodeQuestion;
   choices: string[];
 }
 
@@ -28,8 +45,8 @@ export interface StreakStats {
 export interface Translations {
   common: {
     backToMenu: string;
-    word: string;
-    words: string;
+    question: string;
+    questions: string;
   };
   menu: {
     title: string;
@@ -53,6 +70,16 @@ export interface Translations {
     progress: string;
     selectCategory: string;
     startGame: string;
+    showExplanation: string;
+    showHint: string;
+    learnMore: string;
+    continue: string;
+    correctAnswer: string;
+    difficulty: {
+      easy: string;
+      medium: string;
+      hard: string;
+    };
   };
   challenge: {
     title: string;
@@ -97,4 +124,3 @@ export interface LanguageContextType {
   setLanguage: (lang: Language) => void;
   t: Translations;
 }
-

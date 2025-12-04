@@ -8,10 +8,10 @@ import Button from '@/components/Button';
 import CategorySelector from '@/components/CategorySelector';
 import PageTransition from '@/components/PageTransition';
 import ScreenHeader from '@/components/ScreenHeader';
-import { getCategories, getWordsByCategory } from '@/data/words';
-import { Word } from '@/types';
+import { getCategories, getQuestionsByCategory } from '@/data/questions';
+import { CodeQuestion } from '@/types';
 import {
-  selectWeightedWords,
+  selectWeightedQuestions,
   updateWeight,
   shuffleArray,
 } from '@/utils/gameLogic';
@@ -40,13 +40,13 @@ function ChallengeHUD({
     <motion.div
       initial={{ y: -20, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      className="w-full bg-white/90 backdrop-blur-md rounded-3xl shadow-lg border-b-4 border-blue-200 p-4 mb-6 relative overflow-hidden"
+      className="w-full bg-white/90 backdrop-blur-md rounded-3xl shadow-lg border-b-4 border-violet-200 p-4 mb-6 relative overflow-hidden"
     >
       <div className="flex items-center justify-between relative z-10">
         <div className="flex flex-col">
-          <p className="text-xs font-bold text-blue-600 uppercase tracking-wider mb-1">{scoreLabel}</p>
+          <p className="text-xs font-bold text-violet-600 uppercase tracking-wider mb-1">{scoreLabel}</p>
           <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-black text-gray-800">{correct}</span>
+            <span className="text-4xl font-black text-slate-800">{correct}</span>
             <span className="text-2xl">✅</span>
           </div>
         </div>
@@ -64,17 +64,17 @@ function ChallengeHUD({
         )}
 
         <div className="flex flex-col items-end">
-          <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">{progressLabel}</p>
+          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{progressLabel}</p>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-gray-600">{correct + incorrect}/{total}</span>
+            <span className="text-2xl font-bold text-slate-600">{correct + incorrect}/{total}</span>
           </div>
         </div>
       </div>
 
       {/* Progress Bar */}
-      <div className="absolute bottom-0 left-0 w-full h-2 bg-gray-100">
+      <div className="absolute bottom-0 left-0 w-full h-2 bg-slate-100">
         <motion.div
-          className="h-full bg-gradient-to-r from-blue-400 to-purple-500"
+          className="h-full bg-gradient-to-r from-violet-400 to-fuchsia-500"
           initial={{ width: 0 }}
           animate={{ width: `${progress}%` }}
           transition={{ duration: 0.5 }}
@@ -87,18 +87,18 @@ function ChallengeHUD({
 function ChallengePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   const shouldReduceMotion = useReducedMotion();
 
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [gameStarted, setGameStarted] = useState(false);
 
-  const [gameWords, setGameWords] = useState<Word[]>([]);
+  const [gameQuestions, setGameQuestions] = useState<CodeQuestion[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [correctAnswers, setCorrectAnswers] = useState(0);
   const [incorrectAnswers, setIncorrectAnswers] = useState(0);
-  const [incorrectWords, setIncorrectWords] = useState<string[]>([]);
+  const [incorrectQuestions, setIncorrectQuestions] = useState<string[]>([]);
   const [userAnswer, setUserAnswer] = useState('');
   const [answerState, setAnswerState] = useState<'default' | 'correct' | 'incorrect'>('default');
   const [showCorrectAnswer, setShowCorrectAnswer] = useState(false);
@@ -107,23 +107,21 @@ function ChallengePageContent() {
   // Käynnistä peli kun kategoria on valittu
   const startGame = () => {
     const retryParam = searchParams.get('retry');
-    const categoryWords = getWordsByCategory(selectedCategory);
+    const categoryQuestions = getQuestionsByCategory(selectedCategory);
 
-    let selectedWords: Word[];
+    let selectedQuestions: CodeQuestion[];
 
     if (retryParam) {
-      // Harjoittelu väärinmenneillä sanoilla
-      const wrongWordsList = retryParam.split(',');
-      const filteredWords = categoryWords.filter(word => wrongWordsList.includes(word.en));
-      selectedWords = shuffleArray(filteredWords);
+      const wrongQuestionIds = retryParam.split(',');
+      const filteredQuestions = categoryQuestions.filter(q => wrongQuestionIds.includes(q.id));
+      selectedQuestions = shuffleArray(filteredQuestions);
     } else {
-      // Normaali peli: valitse painotetusti
-      selectedWords = selectWeightedWords(categoryWords, Math.min(15, categoryWords.length));
+      selectedQuestions = selectWeightedQuestions(categoryQuestions, Math.min(10, categoryQuestions.length));
     }
 
-    setGameWords(selectedWords);
+    setGameQuestions(selectedQuestions);
 
-    if (selectedWords.length > 0) {
+    if (selectedQuestions.length > 0) {
       setGameStarted(true);
     }
   };
@@ -136,68 +134,57 @@ function ChallengePageContent() {
     }
   }, [searchParams]);
 
-  // Fokusoi input kun sana vaihtuu
+  // Fokusoi input kun kysymys vaihtuu
   useEffect(() => {
     if (answerState === 'default' && inputRef.current) {
       inputRef.current.focus();
     }
   }, [currentIndex, answerState]);
 
-  const currentWord = gameWords[currentIndex];
+  const currentQuestion = gameQuestions[currentIndex];
 
   const normalizeAnswer = (text: string): string => {
     return text.toLowerCase().trim();
   };
 
   const checkAnswer = () => {
-    if (!currentWord || userAnswer.trim() === '') return;
+    if (!currentQuestion || userAnswer.trim() === '') return;
 
     const normalized = normalizeAnswer(userAnswer);
+    const correctNormalized = normalizeAnswer(currentQuestion.correctAnswer);
 
-    // Muodosta oikeat vastausvaihtoehdot
-    const validAnswers = [
-      normalizeAnswer(currentWord.en),
-    ];
-
-    // Hyväksy myös artikkelin kanssa
-    if (currentWord.article) {
-      validAnswers.push(normalizeAnswer(`${currentWord.article} ${currentWord.en}`));
-    }
-
-    const isCorrect = validAnswers.includes(normalized);
-    const categoryWords = getWordsByCategory(selectedCategory);
+    const isCorrect = normalized === correctNormalized;
 
     if (isCorrect) {
       setAnswerState('correct');
       setCorrectAnswers(prev => prev + 1);
       setCombo(prev => prev + 1);
-      updateWeight(currentWord, true, categoryWords);
+      updateWeight(currentQuestion, true);
     } else {
       setAnswerState('incorrect');
       setIncorrectAnswers(prev => prev + 1);
-      setIncorrectWords(prev => [...prev, currentWord.en]);
+      setIncorrectQuestions(prev => [...prev, currentQuestion.id]);
       setCombo(0);
-      updateWeight(currentWord, false, categoryWords);
+      updateWeight(currentQuestion, false);
       setShowCorrectAnswer(true);
     }
 
-    // Siirry seuraavaan sanaan 2 sekunnin kuluttua
+    // Siirry seuraavaan kysymykseen
     setTimeout(() => {
-      if (currentIndex + 1 < gameWords.length) {
+      if (currentIndex + 1 < gameQuestions.length) {
         setCurrentIndex(prev => prev + 1);
         setUserAnswer('');
         setAnswerState('default');
         setShowCorrectAnswer(false);
       } else {
-        // Peli päättyi - tallenna edistyminen ja siirry tuloksiin
         const finalCorrect = isCorrect ? correctAnswers + 1 : correctAnswers;
         const finalIncorrect = isCorrect ? incorrectAnswers : incorrectAnswers + 1;
-        const finalIncorrectWords = isCorrect ? incorrectWords : [...incorrectWords, currentWord.en];
+        const finalIncorrectQuestions = isCorrect ? incorrectQuestions : [...incorrectQuestions, currentQuestion.id];
 
         const progress = {
           correctAnswers: finalCorrect,
           incorrectAnswers: finalIncorrect,
-          incorrectWords: finalIncorrectWords,
+          incorrectQuestions: finalIncorrectQuestions,
         };
         saveProgress(progress);
         router.push('/results?mode=challenge');
@@ -217,7 +204,6 @@ function ChallengePageContent() {
     return (
       <PageTransition>
         <div className="min-h-screen p-4 md:p-8 flex flex-col relative overflow-hidden">
-          {/* Animated Background Elements - Hidden on mobile */}
           <div className="absolute inset-0 overflow-hidden pointer-events-none hidden md:block">
             {!shouldReduceMotion && (
               <>
@@ -237,7 +223,6 @@ function ChallengePageContent() {
                 </motion.div>
               </>
             )}
-            <div className="absolute top-0 left-0 w-full h-full bg-[url('/grid-pattern.svg')] opacity-5"></div>
           </div>
 
           <ScreenHeader className="mb-8 relative z-10" />
@@ -256,10 +241,10 @@ function ChallengePageContent() {
               >
                 <span className="text-7xl md:text-8xl filter drop-shadow-xl">🏆</span>
               </motion.div>
-              <h1 className="text-3xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600 mb-3 text-outline">
+              <h1 className="text-3xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-violet-600 to-fuchsia-600 mb-3 text-outline">
                 {t.challenge.title}
               </h1>
-              <p className="text-base md:text-lg text-gray-600 font-medium">
+              <p className="text-base md:text-lg text-slate-600 font-medium">
                 {t.challenge.selectCategory}
               </p>
             </motion.div>
@@ -281,7 +266,7 @@ function ChallengePageContent() {
                 onClick={startGame}
                 variant="success"
                 size="large"
-                className="px-12 text-xl shadow-lg shadow-green-200 hover:shadow-xl hover:shadow-green-300 transform hover:-translate-y-1 transition-all"
+                className="px-12 text-xl shadow-lg shadow-emerald-200 hover:shadow-xl hover:shadow-emerald-300 transform hover:-translate-y-1 transition-all"
               >
                 🏆 {t.challenge.startGame}
               </Button>
@@ -292,14 +277,14 @@ function ChallengePageContent() {
     );
   }
 
-  if (!currentWord) {
+  if (!currentQuestion) {
     return (
       <PageTransition>
         <div className="min-h-screen p-4 md:p-8 flex flex-col items-center justify-center">
           <ScreenHeader className="mb-8" />
           <div className="text-center">
             <div className="text-6xl mb-4 animate-bounce">🎮</div>
-            <p className="text-xl text-gray-600 font-medium">Ladataan peliä...</p>
+            <p className="text-xl text-slate-600 font-medium">Ladataan peliä...</p>
           </div>
         </div>
       </PageTransition>
@@ -309,7 +294,6 @@ function ChallengePageContent() {
   return (
     <PageTransition>
       <div className="min-h-screen p-4 md:p-8 flex flex-col relative overflow-hidden">
-        {/* Animated Background Elements - Hidden on mobile */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none hidden md:block">
           {!shouldReduceMotion && (
             <>
@@ -329,49 +313,52 @@ function ChallengePageContent() {
               </motion.div>
             </>
           )}
-          <div className="absolute top-0 left-0 w-full h-full bg-[url('/grid-pattern.svg')] opacity-5"></div>
         </div>
 
         <ScreenHeader className="mb-6 relative z-10" />
 
         {/* Pelin sisältö */}
-        <div className="flex-1 flex flex-col items-center justify-center max-w-4xl mx-auto w-full relative z-10">
+        <div className="flex-1 flex flex-col items-center justify-start max-w-4xl mx-auto w-full relative z-10">
           {/* HUD */}
           <ChallengeHUD
             correct={correctAnswers}
             incorrect={incorrectAnswers}
-            total={gameWords.length}
+            total={gameQuestions.length}
             combo={combo}
             scoreLabel={t.challenge.score}
             progressLabel={t.challenge.progress}
           />
 
-          {/* Emoji + suomenkielinen sana */}
+          {/* Code Window */}
           <motion.div
             key={currentIndex}
-            initial={{ scale: 0, rotate: -180 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{
-              type: 'spring',
-              stiffness: 100,
-              damping: 15,
-            }}
-            className="flex flex-col items-center mb-10 select-none"
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+            className="w-full mb-6"
           >
-            {currentWord.emoji ? (
-              <>
-                <span className="text-8xl md:text-9xl mb-6 filter drop-shadow-2xl">
-                  {currentWord.emoji}
-                </span>
-                <span className="text-3xl md:text-4xl font-black text-gray-800 tracking-tight">
-                  {currentWord.fi}
-                </span>
-              </>
-            ) : (
-              <span className="text-4xl md:text-5xl font-black text-gray-800">
-                {currentWord.fi}
-              </span>
-            )}
+            <div className="bg-slate-900 rounded-2xl shadow-2xl overflow-hidden border border-slate-700">
+              <div className="flex items-center gap-2 px-4 py-3 bg-slate-800 border-b border-slate-700">
+                <div className="flex gap-2">
+                  <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                  <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
+                  <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                </div>
+                <span className="text-slate-400 text-sm font-mono ml-2">challenge.jsx</span>
+              </div>
+              <div className="p-4 md:p-6 overflow-x-auto">
+                <pre className="text-sm md:text-base font-mono text-slate-100 whitespace-pre-wrap leading-relaxed">
+                  <code>{currentQuestion.code}</code>
+                </pre>
+              </div>
+            </div>
+
+            {/* Kysymys */}
+            <div className="mt-6 text-center">
+              <h2 className="text-xl md:text-2xl font-bold text-slate-800">
+                {language === 'fi' ? currentQuestion.questionFi : currentQuestion.questionEn}
+              </h2>
+            </div>
           </motion.div>
 
           {/* Palaute */}
@@ -379,33 +366,24 @@ function ChallengePageContent() {
             <motion.div
               initial={{ scale: 0, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              className="text-center mb-6 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20"
+              className="text-center mb-6"
             >
               {answerState === 'correct' ? (
-                <div className="relative bg-white/90 backdrop-blur-md p-6 rounded-3xl shadow-2xl border-4 border-green-200">
-                  <span className="text-5xl md:text-7xl font-black text-green-500 drop-shadow-sm">
-                    {t.challenge.correct}!
+                <div className="bg-white/90 backdrop-blur-md p-4 rounded-2xl shadow-lg border-2 border-emerald-200">
+                  <span className="text-3xl md:text-4xl font-black text-emerald-500">
+                    {t.challenge.correct}
                   </span>
-                  {/* Confetti Effect (Simplified) */}
-                  {!shouldReduceMotion && (
-                    <>
-                      <motion.div initial={{ x: 0, y: 0, opacity: 1 }} animate={{ x: -100, y: -100, opacity: 0 }} transition={{ duration: 0.8 }} className="absolute top-1/2 left-1/2 text-4xl">🎉</motion.div>
-                      <motion.div initial={{ x: 0, y: 0, opacity: 1 }} animate={{ x: 100, y: -100, opacity: 0 }} transition={{ duration: 0.8 }} className="absolute top-1/2 left-1/2 text-4xl">✨</motion.div>
-                      <motion.div initial={{ x: 0, y: 0, opacity: 1 }} animate={{ x: -50, y: 100, opacity: 0 }} transition={{ duration: 0.8 }} className="absolute top-1/2 left-1/2 text-4xl">🎊</motion.div>
-                      <motion.div initial={{ x: 0, y: 0, opacity: 1 }} animate={{ x: 50, y: 100, opacity: 0 }} transition={{ duration: 0.8 }} className="absolute top-1/2 left-1/2 text-4xl">⭐</motion.div>
-                    </>
-                  )}
                 </div>
               ) : (
-                <div className="bg-white/95 backdrop-blur-md p-6 rounded-3xl shadow-2xl border-4 border-red-100">
-                  <span className="text-3xl md:text-4xl font-black text-red-500 block mb-2">
+                <div className="bg-white/95 backdrop-blur-md p-4 rounded-2xl shadow-lg border-2 border-red-100">
+                  <span className="text-2xl md:text-3xl font-black text-red-500 block mb-2">
                     {t.challenge.incorrect}
                   </span>
                   {showCorrectAnswer && (
-                    <div className="text-xl md:text-2xl text-gray-700">
-                      <span className="font-semibold text-gray-400 uppercase text-sm block mb-1">{t.challenge.showAnswer}</span>
-                      <span className="text-green-600 font-black text-3xl">
-                        {currentWord.article ? `${currentWord.article} ${currentWord.en}` : currentWord.en}
+                    <div className="text-lg text-slate-700">
+                      <span className="font-semibold text-slate-400 uppercase text-sm block mb-1">{t.challenge.showAnswer}</span>
+                      <span className="text-emerald-600 font-black text-xl">
+                        {currentQuestion.correctAnswer}
                       </span>
                     </div>
                   )}
@@ -415,11 +393,10 @@ function ChallengePageContent() {
           )}
 
           {/* Vastauskenttä */}
-          <form onSubmit={handleSubmit} className="w-full max-w-lg space-y-6 relative z-10">
+          <form onSubmit={handleSubmit} className="w-full max-w-lg space-y-4">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="relative"
             >
               <input
                 ref={inputRef}
@@ -428,20 +405,17 @@ function ChallengePageContent() {
                 onChange={(e) => setUserAnswer(e.target.value)}
                 placeholder={t.challenge.placeholder}
                 disabled={answerState !== 'default'}
-                className={`w-full px-8 py-6 text-2xl md:text-3xl text-center rounded-full border-4 shadow-xl
-                  focus:outline-none focus:ring-4 transition-all duration-300 font-bold
+                className={`w-full px-6 py-4 text-xl text-center rounded-2xl border-3 shadow-lg
+                  focus:outline-none focus:ring-4 transition-all duration-300 font-medium
                   ${answerState === 'default'
-                    ? 'border-blue-300 focus:border-blue-500 focus:ring-blue-200 bg-white text-gray-800 placeholder-gray-300'
+                    ? 'border-violet-300 focus:border-violet-500 focus:ring-violet-200 bg-white text-slate-800 placeholder-slate-300'
                     : answerState === 'correct'
-                      ? 'border-green-500 bg-green-50 text-green-800'
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
                       : 'border-red-500 bg-red-50 text-red-800'
                   }
                   disabled:opacity-50 disabled:cursor-not-allowed
                 `}
               />
-              {/* Magic Scroll Ends */}
-              <div className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 w-8 h-12 bg-blue-200 rounded-l-full border-l-4 border-blue-300 -z-10 hidden md:block"></div>
-              <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 w-8 h-12 bg-blue-200 rounded-r-full border-r-4 border-blue-300 -z-10 hidden md:block"></div>
             </motion.div>
 
             {answerState === 'default' && (
@@ -455,7 +429,7 @@ function ChallengePageContent() {
                   variant="primary"
                   size="large"
                   disabled={userAnswer.trim() === ''}
-                  className="w-full shadow-lg shadow-blue-200 hover:shadow-xl hover:shadow-blue-300 transform hover:-translate-y-1 transition-all"
+                  className="w-full shadow-lg shadow-violet-200 hover:shadow-xl hover:shadow-violet-300 transform hover:-translate-y-1 transition-all"
                 >
                   ✅ {t.challenge.submit}
                 </Button>
@@ -471,10 +445,10 @@ function ChallengePageContent() {
 export default function ChallengePage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-purple-50">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-violet-50 to-fuchsia-50">
         <div className="text-center">
           <div className="text-6xl mb-4 animate-bounce">⏳</div>
-          <p className="text-xl text-gray-600 font-medium">Ladataan...</p>
+          <p className="text-xl text-slate-600 font-medium">Ladataan...</p>
         </div>
       </div>
     }>
